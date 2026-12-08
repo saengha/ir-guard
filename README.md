@@ -261,6 +261,8 @@ This project is **new code written for the Zyrelyx Global AI Hackathon** (build 
 | [`dxf-parser`](https://github.com/gdsestimating/dxf-parser) | 1.1.2 | MIT | DXF group-code parsing |
 | React / Vite / Vitest | 19.3 / 7.3 / 3.2 | MIT | UI and build tooling |
 
+See `NOTICE` for the complete third-party list.
+
 `software-control-ir` is not published to npm, so a read-only copy of its `src/` is vendored at
 `vendor/software-control-ir` at the commit above (see `vendor/VENDORED.md` and
 `scripts/sync-vendor.sh`). It is unmodified: the guard, the CAD adapter, the policy engine, the UI and
