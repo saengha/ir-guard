@@ -11,3 +11,4 @@ browser/
 .DS_Store
 dist-static/
 src/generated/
+.demo-frames/

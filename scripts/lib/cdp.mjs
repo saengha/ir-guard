@@ -15,7 +15,7 @@ const CANDIDATES = [
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-export async function launch({ width = 1600, height = 1200 } = {}) {
+export async function launch({ width = 1600, height = 1200, onEvent } = {}) {
   const chrome = CANDIDATES.find((path) => existsSync(path));
   if (!chrome) throw new Error("no chromium binary found; set CHROME_PATH");
 
@@ -72,6 +72,13 @@ export async function launch({ width = 1600, height = 1200 } = {}) {
       if (message.error) reject(new Error(JSON.stringify(message.error)));
       else done(message.result);
       return;
+    }
+    if (message.method && typeof onEvent === "function") {
+      try {
+        onEvent(message);
+      } catch {
+        // a capture callback must never break the session
+      }
     }
     if (message.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(message.params.type)) {
       consoleMessages.push({
