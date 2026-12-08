@@ -1,0 +1,14 @@
+# Render blueprint: one web service, no database, no environment secrets.
+services:
+  - type: web
+    name: ir-guard
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node dist-server/main.js
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: HOST
+        value: 0.0.0.0
+    healthCheckPath: /api/health

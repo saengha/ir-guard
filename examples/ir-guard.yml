@@ -1,0 +1,62 @@
+# Gate an agent's drawing edits in CI.
+#
+# Every proposed plan is checked before it can reach a drawing. The job fails on
+# a blocked plan (exit 2) and marks a held plan (exit 3) as a required review.
+name: ir-guard
+
+on:
+  pull_request:
+    paths:
+      - "plans/**"
+      - "src/**"
+      - "assets/**"
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
+      - name: Evaluate every plan against the drawing
+        run: |
+          set +e
+          status=0
+          for plan in plans/*.json; do
+            case "$plan" in *policy*) continue ;; esac
+            echo "::group::$plan"
+            npx tsx cli/irg.ts check --plan "$plan" --policy plans/policy-structural-revision.json
+            code=$?
+            echo "::endgroup::"
+            if [ $code -eq 2 ]; then
+              echo "::error file=$plan::IR Guard refused this plan"
+              status=2
+            elif [ $code -eq 3 ] && [ $status -eq 0 ]; then
+              echo "::warning file=$plan::IR Guard held this plan for human approval"
+              status=0
+            elif [ $code -ne 0 ] && [ $code -ne 3 ]; then
+              status=$code
+            fi
+          done
+          exit $status
+
+      - name: Upload the reports
+        if: always()
+        run: |
+          mkdir -p reports
+          for plan in plans/*.json; do
+            case "$plan" in *policy*) continue ;; esac
+            npx tsx cli/irg.ts check --plan "$plan" --policy plans/policy-structural-revision.json --json > "reports/$(basename "$plan")" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ir-guard-reports
+          path: reports/

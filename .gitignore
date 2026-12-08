@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-server/
+dist-cli/
+browser/
+.chrome-profile*/
+.dev.log
+.prod.log
+.dev.pid
+*.tsbuildinfo
+.DS_Store
+dist-static/
+src/generated/

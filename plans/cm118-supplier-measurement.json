@@ -1,0 +1,39 @@
+{
+  "id": "cm118-supplier-measurement",
+  "title": "CM-118 · match the supplier measurement",
+  "request": "Match the supplier's measured bore of 40.8 in the drawing, and log their measurement on the callout.",
+  "author": "recorded agent plan · 2 tool calls",
+  "compiledAgainstRevision": 0,
+  "bindings": {
+    "bore": {
+      "type": "dimension",
+      "text": "%%c40 H7"
+    }
+  },
+  "reads": [
+    {
+      "target": "bore",
+      "reason": "nominal and tolerance"
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "intent": "Write the supplier's measured value into the bore callout.",
+      "op": "set_dimension_value",
+      "target": "bore",
+      "params": {
+        "value": 40.8
+      }
+    },
+    {
+      "id": "s2",
+      "intent": "Log the supplier measurement on the callout for engineering review.",
+      "op": "annotate",
+      "target": "bore",
+      "params": {
+        "text": "Supplier measurement 40.8 recorded, pending engineering review"
+      }
+    }
+  ]
+}

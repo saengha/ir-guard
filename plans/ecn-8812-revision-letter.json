@@ -1,0 +1,30 @@
+{
+  "id": "ecn-8812-revision-letter",
+  "title": "ECN-8812 · revision letter",
+  "request": "ECN-8812 is approved. Advance the title block revision to D.",
+  "author": "recorded agent plan · 1 tool call",
+  "compiledAgainstRevision": 0,
+  "bindings": {
+    "titleRev": {
+      "type": "text",
+      "textContains": "REV C"
+    }
+  },
+  "reads": [
+    {
+      "target": "titleRev",
+      "reason": "release metadata"
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "intent": "Change the revision letter in the title block to D.",
+      "op": "update_text",
+      "target": "titleRev",
+      "params": {
+        "value": "REV D    SCALE 1:1    UNITS mm    SHEET 1/1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "id": "ecn-8812-bore",
+  "title": "ECN-8812 · bore callout update",
+  "request": "Apply ECN-8812: the CM-118 bore opens to 40.04 (H7 maximum). Update the bore callout and record the change on it.",
+  "author": "recorded agent plan · 3 tool calls",
+  "compiledAgainstRevision": 0,
+  "bindings": {
+    "bore": {
+      "type": "dimension",
+      "text": "%%c40 H7"
+    },
+    "tightLayer": {
+      "type": "layer",
+      "id": "layer_DIMS_TIGHT"
+    }
+  },
+  "reads": [
+    {
+      "target": "bore",
+      "reason": "current callout and tolerance band"
+    },
+    {
+      "target": "tightLayer",
+      "reason": "layer state"
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "intent": "Focus the bore callout before editing it.",
+      "op": "select",
+      "target": "bore"
+    },
+    {
+      "id": "s2",
+      "intent": "Set the bore callout to the ECN value 40.04.",
+      "op": "set_dimension_value",
+      "target": "bore",
+      "params": {
+        "value": 40.04
+      }
+    },
+    {
+      "id": "s3",
+      "intent": "Attach the ECN reference to the callout.",
+      "op": "annotate",
+      "target": "bore",
+      "params": {
+        "text": "ECN-8812: bore opened to H7 max 40.04"
+      }
+    }
+  ]
+}
