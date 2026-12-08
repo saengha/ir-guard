@@ -196,6 +196,9 @@ await browser.goto(`${base}/`);
 await installOverlay();
 await browser.waitFor("document.querySelectorAll('.step').length > 0", 20000, "report");
 
+// The title card is a still: the screencast misses the text paint of a static
+// overlay, so it is captured directly and prepended to the timeline.
+await pauseCast();
 await browser.evaluate(`(() => {
   const card = document.createElement('div');
   card.id = 'demo-card';
@@ -208,9 +211,13 @@ await browser.evaluate(`(() => {
   document.body.appendChild(card);
   return true;
 })()`);
-await sleep(3600);
+await sleep(700);
+const cardShot = await send("Page.captureScreenshot", { format: "jpeg", quality: 82 });
+writeFileSync(resolve(FRAMES, "card.jpg"), Buffer.from(cardShot.data, "base64"));
+await sleep(2400);
 await browser.evaluate("document.getElementById('demo-card')?.remove()");
-await sleep(300);
+await resumeCast();
+await sleep(400);
 
 await caption("drawing", "BP-2041 parsed from DXF into typed IR: 43 entities, 11 layers, 6 dimensions, one file-locked datum layer.");
 await focus(".hero, .verdict");
@@ -265,7 +272,9 @@ const files = frames.filter(Boolean);
 if (files.length === 0) throw new Error("no frames captured");
 console.log(`frames: ${files.length}, span ${((files[files.length - 1].at - files[0].at) / 1000).toFixed(1)}s`);
 
-const list = files
+const cardPath = resolve(FRAMES, "card.jpg");
+const hasCard = existsSync(cardPath);
+const list = (hasCard ? `file '${cardPath}'\nduration 3.600\n` : "") + files
   .map((frame, index) => {
     const next = files[index + 1];
     const duration = next ? Math.max(0.04, (next.at - frame.at) / 1000) : 0.12;
