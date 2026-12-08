@@ -1,6 +1,6 @@
 import drawingJson from "../generated/drawing.json";
 import { runPlanner } from "../agent/orchestrator.ts";
-import type { PlannerMeta } from "../agent/types.ts";
+import type { GateResult, PlannerMeta } from "../agent/types.ts";
 import type { ParsedDrawing } from "../cad/types.ts";
 import { describePolicy, evaluate, summarizeDrawing } from "../guard/engine.ts";
 import type { GuardReport, Mode } from "../guard/report.ts";
@@ -45,7 +45,7 @@ export function evaluatePlan(plan: PlanSpec, mode: Mode): GuardReport {
 export interface LocalPlanResult {
   ok: boolean;
   planner: PlannerMeta;
-  gate: { verdict: "pass" | "reject"; findings: { rule: string; message: string; stepId?: string }[] };
+  gate: GateResult;
   notes: string[];
   inputFlags: { label: string; excerpt: string }[];
   report?: GuardReport;

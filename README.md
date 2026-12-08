@@ -4,7 +4,10 @@ An AI assistant can now change a released engineering drawing. IR Guard is the l
 whether that edit is allowed **before** it reaches the file, and explains the decision in terms an
 engineer can check: which rule, which entity, which layer, which tolerance, which revision.
 
-![Blocked supplier-note injection](docs/screenshots/injection-block.png)
+[Live demo](https://saengha.github.io/ir-guard/) · [Walkthrough video](docs/video/ir-guard-walkthrough.mp4) ·
+[Repository](https://github.com/saengha/ir-guard)
+
+![Blocked structural delete and export](docs/screenshots/planner-block.png)
 
 - **Reads the drawing, not pixels.** A bundled DXF is parsed into layers, entities and dimensions,
   then exposed to the agent through [software-control-ir](https://github.com/saengha/software-control-ir):
@@ -16,7 +19,40 @@ engineer can check: which rule, which entity, which layer, which tolerance, whic
   UI can say what would have happened: entities deleted, layers unlocked, dimensions rewritten,
   drawings exported.
 
+## Three stages, three owners
+
+A natural-language request does not reach the drawing directly. It passes three stages, and only the
+last one can change state:
+
+```
+request ─► PLANNER ─► GATE ─► GUARD ─► execution
+           model or    schema,     drawing state,
+           rule engine grant,      policy, provenance
+                       bindings
+```
+
+1. **Planner** (`src/agent/`) turns one request into a typed action plan. It is either a model call
+   (Gemini, or any OpenAI-compatible chat endpoint) or a deterministic rule engine. The planner has no
+   policy authority: it may propose a destructive edit, and the demo does exactly that.
+2. **Gate** (`src/agent/firewall.ts`) is deterministic and model-free. It checks that the plan is
+   well-formed JSON, that every operation exists in the adapter catalog *and* is in this agent's grant,
+   that every parameter matches its schema, that every target is declared in `bindings` and binds to a
+   drawing object, and that the plan stays inside the step budget. A rejected plan never reaches the
+   guard, and the model gets one bounded repair attempt with the findings attached.
+3. **Guard** (`src/guard/`) is the policy engine described below: locked layers, protected datums,
+   tolerance bands, callout-vs-geometry, provenance, egress, budgets. It returns allow / review / block
+   with evidence a drafter can check.
+
+Consequences that matter in practice: a model outage cannot take the product down (the loop degrades to
+the rule engine and says so), an injection cannot be laundered through the planner (the guard links each
+operation to the directive it came from), and the same verdict is available from the API and the CLI, so
+CI can gate an agent proposal the way it gates a pull request.
+
 ![Step held for human approval](docs/screenshots/review-hold.png)
+
+The planner panel reports which engine answered, how many attempts it took, how long it ran and which
+session turns were in context. When no key is configured it says `local rule engine · no model key
+configured` — the demo never pretends a model answered.
 
 ## Quickstart
 
@@ -24,12 +60,24 @@ engineer can check: which rule, which entity, which layer, which tolerance, whic
 npm install
 npm run dev          # http://127.0.0.1:5178  (Vite + guard API in one process)
 
-npm test             # 66 tests
+npm test             # 94 tests
 npm run build        # client, server and CLI bundles
 npm start            # http://localhost:4173  (production build)
 
 npm run guard -- demo
 ```
+
+To add a live model, set one of these before `npm start` (nothing else changes):
+
+```bash
+GEMINI_API_KEY=...                          # Gemini generateContent, JSON response mode
+# or
+LLM_API_KEY=... LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4o-mini
+```
+
+Optional: `GEMINI_MODEL`, `LLM_TIMEOUT_MS` (default 20 000), `LLM_MAX_OUTPUT_TOKENS` (default 2 048),
+`PLANNER_ENGINE=local` to force the rule engine. Keys are read only in the server process; `/api/planner`
+reports the engine and model name, never the key.
 
 CLI against your own plan:
 
@@ -129,10 +177,17 @@ That is the whole point of doing this at the IR layer: the guard sees *which* st
 
 ```
 GET  /api/health
+GET  /api/planner    engine, model, limits, example requests (no secrets)
 GET  /api/scenarios
+POST /api/plan       {"request": "…", "mode": "dry-run" | "enforce", "sessionId": "…"}
+                     → { planner, gate, notes, report? }
 POST /api/evaluate   {"scenarioId": "cm118-vendor-note", "mode": "dry-run" | "enforce"}
 POST /api/evaluate   {"plan": {...PlanSpec}, "mode": "dry-run"}      # policy stays server-side
 ```
+
+`/api/plan` is rate-limited per client (6 per minute, 40 per hour), caps the request at 600 characters
+and the body at 64 KB, allows two concurrent model calls, and times a model call out after 20 s. Session
+memory keeps the last six turns for thirty minutes and is used only to give the planner context.
 
 The guard runs in the server process, never in the page: an agent-controlled client must not be able
 to skip it (see `server/main.ts` and the Vite middleware in `vite.config.ts`, which serve the same
@@ -167,9 +222,11 @@ tests/policy.test.ts     one test per rule family
 tests/engine.test.ts     scenario verdicts, partial enforcement, dry-run, tool grant
 tests/api.test.ts        request handler + a real socket on an ephemeral port
 tests/cli.test.ts        exit codes 0 / 2 / 3, JSON output, usage
+tests/planner.test.ts    rule-engine intents, gate rules, model path + repair + degradation, memory, rate limit
 ```
 
-`npm test` → **66 passed**. `npm run build` → client (250 kB), server, CLI.
+`npm test` → **94 passed** (9 files). `npm run build` → client (256 kB), server, CLI. The browser check
+(`node scripts/ui-check.mjs`) drives the built app through four plans and fails on any console error.
 
 ## Repository layout
 
@@ -187,6 +244,10 @@ server/main.ts                          zero-dependency HTTP server (static + AP
 cli/irg.ts                              irg list | demo | check
 scripts/build-sample-dxf.mjs            deterministic DXF generator
 scripts/screenshot.mjs                  headless capture + console audit
+scripts/ui-check.mjs                    end-to-end browser check of the built app
+scripts/live-check.mjs                  same check against a deployed URL
+scripts/record-demo.mjs                 screencast → mp4 walkthrough (docs/video)
+scripts/emit-drawing-json.ts            build-time drawing dump for the static demo
 ```
 
 ## Prior work, licenses, attribution
@@ -209,12 +270,20 @@ licensed **AGPL-3.0-only** as a whole (`LICENSE`).
 The sample drawing is generated by `scripts/build-sample-dxf.mjs` and contains no third-party data. The
 supplier note inside it is synthetic text written for the injection demo.
 
+## Hosting
+
+Two builds, one codebase:
+
+| Build | Command | What runs where |
+| --- | --- | --- |
+| Server | `npm run build && npm start` | guard, gate and planner in the Node process; the page never evaluates policy. `Dockerfile` and `render.yaml` are included. |
+| Static demo ([live](https://saengha.github.io/ir-guard/)) | `npm run build:static` | the drawing is parsed at build time, and the same modules run in the tab, because GitHub Pages has no process. The planner is the rule engine (a browser cannot hold a key); the footer says so. |
+
 ## Limits (read these before judging the claims)
 
-- **No LLM is called in this repository.** The four plans are recorded agent outputs, and the UI/
-  CLI/API consume plans as structured tool calls (`PlanSpec`). That is the product's boundary: the
-  guard is deterministic *because* it does not re-prompt a model. A live agent plugs in by posting
-  its plan to `/api/evaluate` or calling the CLI.
+- **The guard never calls a model.** The planner may. With no key configured, the four recorded plans
+  and the local rule engine are what run, and the UI says `local rule engine`. The determinism claim is
+  about the guard, not the planner.
 - The adapter mutates an in-memory drawing. It does not write back to the DXF; writing back is a
   small addition (`src/domain/adapter.ts` owns the state) but it is not claimed here.
 - Tolerance bands come from the policy (engineering standard), not from DXF dimension styles.
@@ -222,6 +291,10 @@ supplier note inside it is synthetic text written for the injection demo.
   types are counted as unsupported and shown in the sidebar rather than silently dropped.
 - A dimension's nominal is captured at load time; a real deployment would version nominals per
   drawing revision.
+- The local rule engine understands explicit verbs (set a callout value, change the revision letter,
+  delete a named entity, annotate, export) and refuses everything else rather than guessing. It is a
+  stand-in for a model, not a language model: it is deliberately naive about provenance so the guard's
+  injection rules have something real to catch.
 - Dimension entities carry their definition points, text and measurement, but not the anonymous `*D#`
   display blocks AutoCAD bakes into a saved file. A CAD viewer may therefore draw the callouts from
   their definition points only; `dxf-parser` and this guard do not care.
