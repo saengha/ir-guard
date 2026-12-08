@@ -162,7 +162,7 @@ blocked plan, 3 on a hold, 0 on a pass — a gate a real pipeline can run on eve
 | --- | --- |
 | `npm test` (vitest) | **94 passed**, 9 files — parser, adapter, compiler, injection scan, policy rules, engine, API over a real socket, CLI exit codes, planner/gate/model path |
 | `npm run typecheck` (`tsc --noEmit`) | 0 errors |
-| `npm run build` | client 256 kB, server 148 kB, CLI 103 kB |
+| `npm run build` | client 249 kB, server 148 kB, CLI 103 kB |
 | `node scripts/ui-check.mjs` (headless Chromium, production build) | four planner runs, expected verdicts, **0 console errors, 0 page exceptions** |
 | `node scripts/live-check.mjs https://saengha.github.io/ir-guard/` | deployed build loads, ALLOW and BLOCK scenarios run, 4 requests all same-origin, **0 console errors** |
 | Live model path | real endpoint, 1 681 prompt tokens in, valid plan out, gate pass, guard ALLOW; `429` from the same endpoint degraded to the rule engine with the provider's message shown |

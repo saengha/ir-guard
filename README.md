@@ -225,7 +225,7 @@ tests/cli.test.ts        exit codes 0 / 2 / 3, JSON output, usage
 tests/planner.test.ts    rule-engine intents, gate rules, model path + repair + degradation, memory, rate limit
 ```
 
-`npm test` → **94 passed** (9 files). `npm run build` → client (256 kB), server, CLI. The browser check
+`npm test` → **94 passed** (9 files). `npm run build` → client (249 kB), server (148 kB), CLI (103 kB). The browser check
 (`node scripts/ui-check.mjs`) drives the built app through four plans and fails on any console error.
 
 ## Repository layout
